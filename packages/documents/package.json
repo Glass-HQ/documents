@@ -1,6 +1,6 @@
 {
   "name": "@glass-hq/documents",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Glass's document viewer and Markdown converter: parse PDF, Office, OpenDocument, EPUB, spreadsheets, images and media to Markdown and render them in the browser. Built on Firecrawl's anydoc.",
   "keywords": [
     "document",
