@@ -52,6 +52,8 @@ export interface DocumentViewer {
   search(query: string): void;
   nextMatch(): void;
   previousMatch(): void;
+  /** Scroll to a heading or bookmark by its `OutlineItem.id`. */
+  goToOutlineItem(id: string): void;
   /**
    * Draw page or slide `page` (1-based) at `width` CSS pixels into an element
    * of yours, for a thumbnail rail. Returns a function that releases it. Does
@@ -139,12 +141,14 @@ export function createViewer(
       name: opened.name,
       signal,
       options,
-      onPosition: ({ page, sheet }) => {
+      onPosition: ({ page, sheet, outlineId }) => {
         const state = store.get();
         if (page !== undefined && state.page)
           store.set({ page: { ...state.page, current: page + 1 } });
         if (sheet !== undefined && state.sheets)
           store.set({ sheets: { ...state.sheets, current: sheet } });
+        if (outlineId !== undefined && state.outline)
+          store.set({ outline: { ...state.outline, activeId: outlineId } });
       },
     });
     if (signal.aborted) {
@@ -159,6 +163,10 @@ export function createViewer(
         ? { value: 1, min: renderer.zoom.min, max: renderer.zoom.max }
         : undefined,
       search: renderer.search ? { query: "", total: 0, current: 0, pending: false } : undefined,
+      outline:
+        renderer.outline && renderer.outline.items.length > 0
+          ? { items: renderer.outline.items, activeId: renderer.outline.items[0]?.id ?? null }
+          : undefined,
     });
   })().catch((cause: unknown) => {
     if (controller.signal.aborted) return;
@@ -256,6 +264,12 @@ export function createViewer(
       renderer?.thumbnails?.render(page - 1, target, width) ?? (() => {}),
     nextMatch: () => showMatch((store.get().search?.current ?? 0) + 1),
     previousMatch: () => showMatch((store.get().search?.current ?? 2) - 1),
+    goToOutlineItem: (id) => {
+      const outline = store.get().outline;
+      if (!renderer?.outline || !outline) return;
+      renderer.outline.goTo(id);
+      store.set({ outline: { ...outline, activeId: id } });
+    },
     destroy: () => {
       controller.abort();
       searchController?.abort();

@@ -1,4 +1,5 @@
 import type { DocumentFormat } from "../core/formats.js";
+import type { OutlineItem } from "./state.js";
 import type { ViewerOptions } from "./viewer.js";
 
 /** What a renderer is handed: an empty element to fill, and the file's bytes. */
@@ -11,8 +12,12 @@ export interface RenderContext {
   readonly name: string | undefined;
   readonly signal: AbortSignal;
   readonly options: ViewerOptions;
-  /** Tells the viewer the visible page or sheet changed through scrolling or a click. */
-  readonly onPosition: (position: { readonly page?: number; readonly sheet?: number }) => void;
+  /** Tells the viewer the visible page, sheet, or outline heading changed. */
+  readonly onPosition: (position: {
+    readonly page?: number;
+    readonly sheet?: number;
+    readonly outlineId?: string | null;
+  }) => void;
 }
 
 /**
@@ -35,6 +40,12 @@ export interface Renderer {
     apply(value: number): void;
   };
   readonly search?: Searchable;
+  readonly outline?:
+    | {
+        readonly items: readonly OutlineItem[];
+        goTo(id: string): void;
+      }
+    | undefined;
   /** Draw a small picture of a page or slide into an element; returns its cleanup. */
   readonly thumbnails?: {
     render(index: number, element: HTMLElement, width: number): () => void;

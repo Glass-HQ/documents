@@ -8,6 +8,7 @@ import {
 } from "../../core/parse.js";
 import { domSearch } from "../dom-search.js";
 import { followLinks, isAllowedLink } from "../links.js";
+import { domOutline } from "../outline.js";
 import type { RenderFunction } from "../renderer.js";
 import { cssZoom } from "../zoom.js";
 
@@ -17,16 +18,27 @@ import { cssZoom } from "../zoom.js";
  * reading page. The DOM is built node by node, never from markup, so
  * nothing in the file can run or load.
  */
-export const render: RenderFunction = async ({ element, bytes, format, name, signal, options }) => {
+export const render: RenderFunction = async ({
+  element,
+  bytes,
+  format,
+  name,
+  signal,
+  options,
+  onPosition,
+}) => {
   const model = await toDocument({ bytes, format, name }, { signal });
   const urls: string[] = [];
   const article = new DocumentBuilder(element.ownerDocument, model, urls).build();
   const stopLinks = followLinks(article, options.onLink);
   element.replaceChildren(article);
+  const outline = domOutline(article, element, (outlineId) => onPosition({ outlineId }));
   return {
     zoom: cssZoom(article),
     search: domSearch(() => article),
+    outline,
     destroy: () => {
+      outline?.destroy();
       stopLinks();
       for (const url of urls) URL.revokeObjectURL(url);
       element.replaceChildren();

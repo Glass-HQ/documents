@@ -1,6 +1,7 @@
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from "pdfjs-dist";
 import { DocumentError } from "../../core/errors.js";
 import { followLinks } from "../links.js";
+import type { OutlineItem } from "../state.js";
 import type { RenderFunction, Searchable } from "../renderer.js";
 
 const MAX_PAGES = 5_000;
@@ -113,11 +114,24 @@ export const render: RenderFunction = async ({ element, bytes, signal, options, 
   element.addEventListener("scroll", scroll, { passive: true });
   const stopLinks = followLinks(container, options.onLink);
 
+  const pdfOutline = await loadPdfOutline(pdf);
+
   return {
     pages: {
       total: pages.length,
       goTo: (index) => pages[index]?.root.scrollIntoView({ block: "start" }),
     },
+    outline:
+      pdfOutline.length === 0
+        ? undefined
+        : {
+            items: pdfOutline,
+            goTo(id) {
+              const target = pdfOutline.find((item) => item.id === id);
+              if (target?.page !== undefined)
+                pages[target.page - 1]?.root.scrollIntoView({ block: "start" });
+            },
+          },
     zoom: {
       min: 0.25,
       max: 5,
@@ -170,6 +184,40 @@ export const render: RenderFunction = async ({ element, bytes, signal, options, 
     },
   };
 };
+
+/** Extracts nested PDF bookmarks into a flat list with 1-based levels and page numbers. */
+async function loadPdfOutline(pdf: PDFDocumentProxy): Promise<readonly OutlineItem[]> {
+  const raw = await pdf.getOutline().catch(() => null);
+  if (!raw || raw.length === 0) return [];
+  const items: OutlineItem[] = [];
+  let counter = 0;
+
+  const walk = async (entries: typeof raw, level: number) => {
+    for (const entry of entries) {
+      const title = entry.title?.trim() ?? "";
+      let page: number | undefined;
+      if (entry.dest) {
+        const dest =
+          typeof entry.dest === "string"
+            ? await pdf.getDestination(entry.dest).catch(() => null)
+            : entry.dest;
+        const ref = Array.isArray(dest) ? dest[0] : undefined;
+        if (ref && typeof ref === "object") {
+          const index = await pdf.getPageIndex(ref as never).catch(() => -1);
+          if (index >= 0) page = index + 1;
+        }
+      }
+      if (title) {
+        counter += 1;
+        items.push({ id: `pdf-outline-${counter}`, title, level, page });
+      }
+      if (entry.items && entry.items.length > 0) await walk(entry.items, level + 1);
+    }
+  };
+
+  await walk(raw, 1);
+  return items;
+}
 
 /** The scale at which a page fills the viewer's width, never above 100% on a wide screen. */
 function fitScale(element: HTMLElement, width: number): number {

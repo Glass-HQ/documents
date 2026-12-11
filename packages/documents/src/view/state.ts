@@ -17,6 +17,22 @@ export interface ViewerState {
   /** 1 is 100%. */
   readonly zoom: { readonly value: number; readonly min: number; readonly max: number } | undefined;
   readonly search: SearchState | undefined;
+  /** Document headings or bookmarks, when the format has structure. */
+  readonly outline: OutlineState | undefined;
+}
+
+export interface OutlineItem {
+  readonly id: string;
+  readonly title: string;
+  /** 1-based depth (1 for top-level headings or bookmarks). */
+  readonly level: number;
+  /** 1-based page number when known, such as for a PDF bookmark. */
+  readonly page?: number | undefined;
+}
+
+export interface OutlineState {
+  readonly items: readonly OutlineItem[];
+  readonly activeId: string | null;
 }
 
 export interface SearchState {
@@ -37,6 +53,7 @@ export const initialState: ViewerState = {
   sheets: undefined,
   zoom: undefined,
   search: undefined,
+  outline: undefined,
 };
 
 /** A minimal external store: the shape React's useSyncExternalStore and most UI libraries take. */
